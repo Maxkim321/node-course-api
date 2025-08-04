@@ -80,11 +80,22 @@ router.post('/',async(req,res)=>{
     message:'文章创建成功',
     data:article
   })}catch(err){
-    res.status(500).json({
-      status:false,
-      message:'文章创建失败',
-      errors:[err.message]
-    })
+    if (error.name === 'SequelizeValidationError') {
+  const errors = error.errors.map(e => e.message);
+
+  res.status(400).json({
+    status: false,
+    message: '请求参数错误。',
+    errors
+  });
+} else {
+  res.status(500).json({
+    status: false,
+    message: '创建文章失败。',
+    errors: [error.message]
+  });
+}
+
   }
 })
 
@@ -122,7 +133,7 @@ router.put('/:id',async(req,res)=>{
     const article=await Article.findByPk(id)
     const body=filterBody(req)
     if(article){
-      article.update(body)  
+      article.update(body)
       res.json({
         status:true,
         message:'文章更新成功',

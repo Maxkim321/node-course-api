@@ -389,3 +389,17 @@ const { count, rows } = await Article.findAndCountAll(condition);
  })
 ```
 
+## 白名单/强参数过滤
+
+```js
+res.json({
+data:req.body
+})
+//这种有req.body方式，传的是所有的值，没有任何限制
+```
+
+```js
+将body里面数据指定话
+req.body.title
+```
+

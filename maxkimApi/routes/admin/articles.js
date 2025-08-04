@@ -1,11 +1,20 @@
 const express=require('express');
 const router=express.Router();
-
+const {Op}=require('sequelize')
 //使用模型
 const {Article}=require('../../models')
 router.get('/',async(req,res)=>{
 try{  //查询条件
+ const query=req.query
  const condition={order:[['id','DESC']]}
+ //模糊搜索
+ if(query.title){
+ condition.where={
+  title:{
+    [Op.like]: `%${query.title}%`
+  }
+}
+ }
  const articles=await Article.findAll(condition);
 
  //返回

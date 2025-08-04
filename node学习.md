@@ -292,3 +292,100 @@ router.post('/',async(req,res)=>{
       article.update(req.body)
 ```
 
+## 模糊查询
+
+1.先引入操作符号Op
+
+```js
+const {Op}=require('sequelize')
+```
+
+2.进行condition里面的添加
+
+ 
+
+```js
+condition.where =>where ....
+
+condition.where={
+xxx:
+}  =>select * from 表 where xxx
+
+condition.where={
+xxx:
+[Op.like]:`~${query.title}%`
+}
+=>select * from 表 where xxx like `%query.title%`
+
+```
+
+3.添加if判断
+
+```js
+const {Op}=require('sequelize')
+//使用模型
+const {Article}=require('../../models')
+router.get('/',async(req,res)=>{
+try{  //查询条件
+ const query=req.query
+ const condition={order:[['id','DESC']]}
+ //模糊搜索
+ if(query.title){
+ condition.where={
+  title:{
+    [Op.like]: `%${query.title}%`
+  }
+}
+```
+
+## 
+
+## 分页查询
+
+```js
+select * from `Atricles` LIMIT 0,10
+//LIMIT 0为索引值 10为数量
+//从0开始，往后查询10个
+```
+
+规律 currentPage ,offest,pageSize
+
+前端传值是currentPage和pageSize
+
+| 当前页数（currentPage） | 从哪里开始（offset） | 每页显示多少条（pageSize） |
+| :---------------------- | :------------------- | :------------------------- |
+| 第 1 页                 | 0                    | 10                         |
+| 第 2 页                 | 10                   | 10                         |
+| 第 3 页                 | 20                   | 10                         |
+
+```js
+SELECT * FROM `Articles` LIMIT offset, pageSize;
+```
+
+```js
+// 将 findAll 方法改为 findAndCountAll 方法
+// findAndCountAll 方法会返回一个对象，对象中有两个属性，一个是 count，一个是 rows，
+// count 是查询到的数据的总数，rows 中才是最终查询到的数据
+const { count, rows } = await Article.findAndCountAll(condition);
+```
+
+```js
+实现分页，用户需要传递currentPage和pageSize两个参数
+然后通过这两个参数，计算出offset
+再套入到findAndCountAll中进行查询
+返回了count和rows，rows里才是真正查询到的结果
+```
+
+```js
+ res.json({
+  status:true,
+  message:'查询文章数据成功',
+  data:{
+    articles:rows,
+    total:count,
+    currentPage,
+    pageSize
+  }
+ })
+```
+

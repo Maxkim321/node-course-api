@@ -6,7 +6,15 @@ const {Article}=require('../../models')
 router.get('/',async(req,res)=>{
 try{  //查询条件
  const query=req.query
- const condition={order:[['id','DESC']]}
+ //当前的页数，默认是1
+ const currentPage=Math.abs(Number(query.currentPage)) || 1
+ //每页显示多少页数，默认是15
+ const pageSize=Math.abs(Number(query.pageSize)) ||15
+ const condition={
+  order:[['id','DESC']],
+  offset:(currentPage-1)*pageSize,
+  limit:pageSize
+ }
  //模糊搜索
  if(query.title){
  condition.where={
@@ -15,14 +23,17 @@ try{  //查询条件
   }
 }
  }
- const articles=await Article.findAll(condition);
+ const {count,rows}=await Article.findAndCountAll(condition);
 
  //返回
  res.json({
   status:true,
   message:'查询文章数据成功',
   data:{
-    articles
+    articles:rows,
+    total:count,
+    currentPage,
+    pageSize
   }
  })
 }catch(err){

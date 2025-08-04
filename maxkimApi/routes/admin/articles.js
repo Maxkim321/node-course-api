@@ -73,7 +73,8 @@ router.get('/:id',async(req,res)=>{
 
 //创建文章
 router.post('/',async(req,res)=>{
-  const article=await Article.create(req.body)
+  const body=filterBody(req)
+  const article=await Article.create(body)
   try{res.status(201).json({
     status:true,
     message:'文章创建成功',
@@ -119,8 +120,9 @@ router.put('/:id',async(req,res)=>{
   try{
     const {id}=req.params
     const article=await Article.findByPk(id)
+    const body=filterBody(req)
     if(article){
-      article.update(req.body)
+      article.update(body)  
       res.json({
         status:true,
         message:'文章更新成功',
@@ -139,4 +141,12 @@ router.put('/:id',async(req,res)=>{
     })
   }
 })
+
+//查询文章
+function filterBody(req){
+  return{
+    title:req.body.title,
+    content:req.body.content
+  }
+}
 module.exports=router;

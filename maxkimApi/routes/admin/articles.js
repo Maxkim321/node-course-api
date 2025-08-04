@@ -1,0 +1,122 @@
+const express=require('express');
+const router=express.Router();
+
+//使用模型
+const {Article}=require('../../models')
+router.get('/',async(req,res)=>{
+try{  //查询条件
+ const condition={order:[['id','DESC']]}
+ const articles=await Article.findAll(condition);
+
+ //返回
+ res.json({
+  status:true,
+  message:'查询文章数据成功',
+  data:{
+    articles
+  }
+ })
+}catch(err){
+  res.status(500).json({
+    status:false,
+    message:'查询文章数据失败',
+    errors:[err.message]
+  })
+ }
+})
+//通过id查询
+router.get('/:id',async(req,res)=>{
+  try{const{id}=req.params
+  const article=await Article.findByPk(id)
+  if(article){
+  res.json({
+  status:true,
+  message:'查询文章数据成功',
+  data:{
+    article
+  }
+ })
+}else{
+  res.status(404).json({
+    status:false,
+    message:'文章不存在',
+  })
+}
+  }catch(err){
+    res.status(500).json({
+      status:false,
+      message:'查询文章数据失败',
+      errors:[err.message]
+    })
+  }
+})
+
+//创建文章
+router.post('/',async(req,res)=>{
+  const article=await Article.create(req.body)
+  try{res.status(201).json({
+    status:true,
+    message:'文章创建成功',
+    data:article
+  })}catch(err){
+    res.status(500).json({
+      status:false,
+      message:'文章创建失败',
+      errors:[err.message]
+    })
+  }
+})
+
+//删除文章
+router.delete('/:id',async(req,res)=>{
+  try{
+    const {id}=req.params
+    const article=await Article.findByPk(id)
+    if(article){
+      article.destroy()
+      res.json({
+        status:true,
+        message:'文章删除成功',
+      })
+    }else{
+      res.status(404).json({
+        status:false,
+        message:'文章不存在',
+      })
+    }
+  }catch(err){
+    res.status(500).json({
+      status:false,
+      message:'文章删除失败',
+      errors:[err.message]
+    })
+  }
+})
+
+
+//更新
+router.put('/:id',async(req,res)=>{
+  try{
+    const {id}=req.params
+    const article=await Article.findByPk(id)
+    if(article){
+      article.update(req.body)
+      res.json({
+        status:true,
+        message:'文章更新成功',
+      })
+    }else{
+      res.status(404).json({
+        status:false,
+        message:'文章不存在',
+      })
+    }
+  }catch(err){
+    res.status(500).json({
+      status:false,
+      message:'文章更新失败',
+      errors:[err.message]
+    })
+  }
+})
+module.exports=router;

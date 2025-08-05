@@ -1,8 +1,13 @@
 const express=require('express');
 const router=express.Router();
+const {NotFoundError,success,failure}=require('../../utils/response')
 const {Op}=require('sequelize')
 //使用模型
 const {Article}=require('../../models')
+
+
+
+
 router.get('/',async(req,res)=>{
 try{  //查询条件
  const query=req.query
@@ -26,48 +31,26 @@ try{  //查询条件
  const {count,rows}=await Article.findAndCountAll(condition);
 
  //返回
- res.json({
-  status:true,
-  message:'查询文章数据成功',
-  data:{
-    articles:rows,
+success(res,'查询文章数据成功',{
+  articles:rows,
+  pagination:{
     total:count,
     currentPage,
     pageSize
-  }
- })
+}
+})
 }catch(err){
-  res.status(500).json({
-    status:false,
-    message:'查询文章数据失败',
-    errors:[err.message]
-  })
+  failure(res,err)
  }
 })
+
 //通过id查询
 router.get('/:id',async(req,res)=>{
-  try{const{id}=req.params
-  const article=await Article.findByPk(id)
-  if(article){
-  res.json({
-  status:true,
-  message:'查询文章数据成功',
-  data:{
-    article
-  }
- })
-}else{
-  res.status(404).json({
-    status:false,
-    message:'文章不存在',
-  })
-}
+  try{
+  const article=await getArticle(req)
+  success(res,'查询文章数据成功',{article})
   }catch(err){
-    res.status(500).json({
-      status:false,
-      message:'查询文章数据失败',
-      errors:[err.message]
-    })
+    failure(res,err)
   }
 })
 
@@ -75,53 +58,21 @@ router.get('/:id',async(req,res)=>{
 router.post('/',async(req,res)=>{
   const body=filterBody(req)
   const article=await Article.create(body)
-  try{res.status(201).json({
-    status:true,
-    message:'文章创建成功',
-    data:article
-  })}catch(err){
-    if (error.name === 'SequelizeValidationError') {
-  const errors = error.errors.map(e => e.message);
-
-  res.status(400).json({
-    status: false,
-    message: '请求参数错误。',
-    errors
-  });
-} else {
-  res.status(500).json({
-    status: false,
-    message: '创建文章失败。',
-    errors: [error.message]
-  });
-}
-
+  try{
+    success(res,'文章创建成功',{article},201)
+  }catch(err){
+    failure(res,err)
   }
 })
 
 //删除文章
 router.delete('/:id',async(req,res)=>{
   try{
-    const {id}=req.params
-    const article=await Article.findByPk(id)
-    if(article){
-      article.destroy()
-      res.json({
-        status:true,
-        message:'文章删除成功',
-      })
-    }else{
-      res.status(404).json({
-        status:false,
-        message:'文章不存在',
-      })
-    }
+   const article=await getArticle(req)
+      await article.destroy()
+      success(res,'文章删除成功')
   }catch(err){
-    res.status(500).json({
-      status:false,
-      message:'文章删除失败',
-      errors:[err.message]
-    })
+    failure(res,err)
   }
 })
 
@@ -129,35 +80,34 @@ router.delete('/:id',async(req,res)=>{
 //更新
 router.put('/:id',async(req,res)=>{
   try{
-    const {id}=req.params
-    const article=await Article.findByPk(id)
+    const article=await getArticle(req)
     const body=filterBody(req)
-    if(article){
-      article.update(body)
-      res.json({
-        status:true,
-        message:'文章更新成功',
-      })
-    }else{
-      res.status(404).json({
-        status:false,
-        message:'文章不存在',
-      })
-    }
+    //更新文章
+      await article.update(body)
+      success(res,'文章更新成功',{article})
   }catch(err){
-    res.status(500).json({
-      status:false,
-      message:'文章更新失败',
-      errors:[err.message]
-    })
+    failure(res,err)
   }
 })
 
-//查询文章
+/**
+ * 公共方法：查询当前文章
+ */
+
+async function getArticle(req){
+  const {id}=req.params
+  const article=await Article.findByPk(id)
+  if(!article){
+    throw new NotFoundError(`ID:${id}的文章未找到`)
+  }
+  return article
+}
+//查询文章白名单过滤
 function filterBody(req){
   return{
     title:req.body.title,
     content:req.body.content
   }
 }
+
 module.exports=router;

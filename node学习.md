@@ -352,6 +352,20 @@ select * from `Atricles` LIMIT 0,10
 
 前端传值是currentPage和pageSize
 
+```js
+ //当前的页数，默认是1
+ const currentPage=Math.abs(Number(query.currentPage)) || 1
+ //每页显示多少页数，默认是15
+ const pageSize=Math.abs(Number(query.pageSize)) ||15
+ const condition={
+  order:[['id','DESC']],
+  offset:(currentPage-1)*pageSize,
+  limit:pageSize
+ }
+```
+
+
+
 | 当前页数（currentPage） | 从哪里开始（offset） | 每页显示多少条（pageSize） |
 | :---------------------- | :------------------- | :------------------------- |
 | 第 1 页                 | 0                    | 10                         |
@@ -401,5 +415,111 @@ data:req.body
 ```js
 将body里面数据指定话
 req.body.title
+```
+
+## 传参校验
+
+1.在module中配置校验内容
+
+2.修改catch erro里面的返回错误报错格式即可
+
+```js
+1.title: {
+  type: DataTypes.STRING,
+  allowNull: false,
+  validate: {
+    notNull: {
+      msg: '标题必须存在。'
+    },
+    notEmpty: {
+      msg: '标题不能为空。'
+    },
+    len: {
+      args: [2, 45],
+      msg: '标题长度需要在2 ~ 45个字符之间。'
+    }
+  }
+},
+    //判断错误对象是不是传参问题
+2.if (error.name === 'SequelizeValidationError') {
+  const errors = error.errors.map(e => e.message);
+//将报错编程一个数组传回到前端
+  res.status(400).json({
+    status: false,
+    message: '请求参数错误。',
+    errors
+  });
+} else {
+  res.status(500).json({
+    status: false,
+    message: '创建文章失败。',
+    errors: [error.message]
+  });
+}
+
+```
+
+
+
+封装处理
+
+```js
+当面对res.json成功和错误代码重复=>选择封装处理
+```
+
+```js
+查询
+流程 查询-> 1.查到返回值
+		   2.未查到抛出错误 =>自定义类接收抛出 =>类名根据不同错误修改
+class NotFoundError extends Error{
+    constructor(message){
+        super(message)
+        this.name='NotFoundError'
+    }
+}
+
+//查询文章公共方法
+async function getArticle(req){
+  const id=req.params
+  const article=await Article.findByPk(id)
+  if(!article){
+    throw new NotFoundError(`ID:${id}的文章未找到`)
+  }
+  return article
+}
+
+//成功查询：res，message，data，code
+function success(res,message,data,code=200){
+  res.status(code).json({
+    status:true,
+    message,
+    data,
+  })
+}
+//查询失败
+function failure(res, error) {
+  if (error.name === 'SequelizeValidationError') {
+    const errors = error.errors.map(e => e.message);
+    return res.status(400).json({
+      status: false,
+      message: '请求参数错误',
+      errors
+    });
+  }
+
+  if (error.name === 'NotFoundError') {
+    return res.status(404).json({
+      status: false,
+      message: '资源不存在',
+      errors: [error.message]
+    });
+  }
+
+  res.status(500).json({
+    status: false,
+    message: '服务器错误',
+    errors: [error.message]
+  });
+}
 ```
 

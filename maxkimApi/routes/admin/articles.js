@@ -1,6 +1,7 @@
 const express=require('express');
 const router=express.Router();
-const {NotFoundError,success,failure}=require('../../utils/response')
+const {success,failure}=require('../../utils/responses')
+const {NotFoundError}=require('../../utils/errors')
 const {Op}=require('sequelize')
 //使用模型
 const {Article}=require('../../models')
@@ -21,13 +22,13 @@ try{  //查询条件
   limit:pageSize
  }
  //模糊搜索
- if(query.title){
- condition.where={
+if(query.title){
+  condition.where({
   title:{
-    [Op.like]: `%${query.title}%`
+    [Op.like]:`%${query.title}%`
   }
+  })
 }
- }
  const {count,rows}=await Article.findAndCountAll(condition);
 
  //返回
@@ -111,3 +112,13 @@ function filterBody(req){
 }
 
 module.exports=router;
+
+
+
+
+
+
+
+
+
+

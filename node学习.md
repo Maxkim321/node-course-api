@@ -1,3 +1,9 @@
+
+
+
+
+
+
 # 安装项目
 
 ```js
@@ -7,6 +13,49 @@ npm i -g express-generator@4
 ```js
 express --no-view (不要视图，只有api),名字
 ```
+
+删除public中的index.html
+
+安装sequlize和nodemon
+
+在配置中修改启动配置
+
+sequlize init
+
+ 修改相关数据库配置
+
+
+
+**模型是单数，表是复数**
+
+# Docker and nginx
+
+NGINX 
+
+1.负载均衡 2.数据缓存 3.安全性 4.压缩大型视频或图片(减少带宽)
+
+
+
+# 获取数据
+
+
+
+| 方法       | 说明                          | 例子                                                  |
+| :--------- | :---------------------------- | :---------------------------------------------------- |
+| req.params | 获取路由里的参数              | /admin/articles/:id                                   |
+| req.query  | 获取 URL 地址里的查询参数     | /admin/articles?title=hello&currentPage=2&pageSize=20 |
+| req.body   | 获取通过 POST、PUT 发送的数据 |                                                       |
+
+# 操作数据库常用方法
+
+| 方法            | 说明                         |
+| :-------------- | :--------------------------- |
+| findAll         | 查询所有记录                 |
+| findAndCountAll | 查询所有记录，并统计数据总数 |
+| findByPk        | 通过主键查询单条数据         |
+| create          | 创建新数据                   |
+| update          | 更新数据                     |
+| destroy         | 删除数据                     |
 
 # 检查端口号
 
@@ -24,6 +73,28 @@ npm install -g nodemon
 2. 在每次node xxx.js时候改成nodemon xxx.js
 
 ![image-20250728152752938](C:\Users\Maxkim\AppData\Roaming\Typora\typora-user-images\image-20250728152752938.png)
+
+# 公共变量env
+
+```
+npm dotenv
+```
+
+Node.js 默认不会自动读取`.env`文件
+
+`dotenv`是我们安装的一个 npm 包，专门用来加载`.env`文件中的配置到`process.env`对象只有执行了这行代码，`process.env.DB_USER`才能拿到`.env`文件中定义的值
+
+**在主文件app.js中导入这段代码，用于node自动执行.env的后缀文件**
+
+```javascript
+// app.js 顶部
+require('dotenv').config();  // 这行代码的作用是加载.env文件
+
+// 其他代码...
+const express = require('express');
+const app = express();
+// ...
+```
 
 # docker相关
 
@@ -203,6 +274,18 @@ sequelize db:seed --seed xxx-article
 6. 然后进行返回
 7. 使用async，await进行异步等待数据返回
 
+**额外**
+
+```js
+    const category = await Category.findOne({ where: { name: value } })
+    查找name字段等于value的，没有就没有
+    然后if(category)判断有没有找到
+    
+    相当于findOne是去找唯一的，如果带着value去找，有，那就是true
+```
+
+
+
 ```js
 const express=require('express');
 const router=express.Router();
@@ -313,7 +396,7 @@ xxx:
 
 condition.where={
 xxx:
-[Op.like]:`~${query.title}%`
+[Op.like]:`%${query.title}%`
 }
 =>select * from 表 where xxx like `%query.title%`
 
@@ -521,5 +604,595 @@ function failure(res, error) {
     errors: [error.message]
   });
 }
+```
+
+
+
+# 数据回滚
+
+当数据库有变动且表东西不重要
+
+**更改迁移表后进行迁移表回滚数据**
+
+```js
+sequelize db:migrate:undo
+```
+
+回滚以后，进行迁移表的修改后
+
+**执行迁移表**
+
+```js
+sequelize db:migrate
+```
+
+
+
+# 添加新的数据
+
+**面对不能重新重置的迁移表**
+
+1.重新创建一个迁移表
+
+2.修改迁移文件
+
+```
+sequelize migration:create --name add-avatar-to-user
+```
+
+
+
+```js
+async up (queryInterface, Sequelize) {
+  await queryInterface.addColumn('Users', 'avatar', {
+    type: Sequelize.STRING
+      //指定该字段的数据类型为字符串（对应数据库中的 VARCHAR 类型）
+  })
+},
+
+async down (queryInterface, Sequelize) {
+  await queryInterface.removeColumn('Users', 'avatar')
+}
+
+```
+
+3.执行迁移文件
+
+```
+sequelize db:migrate
+```
+
+4.在model模型中去手动增加
+
+# bcryptjs 加密数据
+
+**安装包**
+
+```
+npm i bcryptjs
+```
+
+**写法1：**
+
+```js
+// 这是做了个引用
+const bcrypt = require('bcryptjs');
+
+// 生成 10 位数的盐
+const salt = bcrypt.genSaltSync(10);
+//盐类似于吃饭的时候，把盐撒到饭里面
+
+// 对字符进行加密
+const hash = bcrypt.hashSync('明文字符串', salt);
+
+```
+
+写法2：
+
+```js
+const hash = bcrypt.hashSync('明文字符串', 10);
+```
+
+**不写路由，因为写路由里面每次还要经过model的验证，所以直接写model里面**
+
+**选用set方法，对每次提交的数据进行set方法操作**
+
+**同理get方法，对每次获取的方法进行get处理**
+
+```js
+password: {
+  type: DataTypes.STRING,
+  allowNull: false,
+  set(value) {
+    // 检查是否为空
+    if (!value) {
+      throw new Error('密码必须填写。');
+    }
+    // 检查长度
+    if (value.length < 6 || value.length > 45) {
+      throw new Error('密码长度必须是6 ~ 45之间。');
+    }
+    // 如果通过所有验证，进行hash处理并设置值
+    this.setDataValue('password', bcrypt.hashSync(value, 10));
+  }
+},
+```
+
+**此时将种子文件的password改成以下，重新运行，那么就是新的加密后密码**
+
+```js
+ {
+      email: 'user1@clwy.cn',
+      username: 'user1',
+      password: bcrypt.hashSync('123123', 10),
+      nickname: '普通用户1',
+      sex: 0,
+      role: 0,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    },
+```
+
+# 关联模型与防止孤儿记录
+
+
+
+**步骤**
+
+1.创建路由，修改模型验证，注册路由=>完成正常的访问 :但是没有进行信息展开
+
+2.model中增加
+
+在static associate函数中添加
+
+```
+models.xxx.belongsTo(models.xxxx)
+```
+
+3.在路由中conditon进行增加 =>如果json有大小写可以进行增加as，以及attributes进行筛选
+
+4.在父类关联的model，加入hasMany，这样父类也可以展开子类内容了
+
+**孤儿记录：**没有父表的记录=>比如"课程"和"分类"，然后每个分类对应一个课程，然后父课程没了，只有分类了，就是孤儿记录了。
+
+
+
+**关联模型：比如课程对应一个分类，课程也属于用户，course里面有categoryId和userId，这种关联形式的处理**
+
+```js
+//当course返回的categoryId/userId只有id时候
+//当时想要扩展/展开一下id所代表的内容
+//sql中的join语句
+//找到course的model模型
+
+static associate(models) {
+  models.Course.belongsTo(models.Category,{as:'category'});
+  models.Course.belongsTo(models.User,{as:'user'});//给返回的json改名字
+}
+//此时只有join后面的内容，还没有from的内容
+//所以需要到路由里面进行引入
+const condition = {
+  attributes: { exclude: ['CategoryId', 'UserId'] },
+  include: [
+    {
+      model: Category,
+      as: 'category', //只返回叫做category的
+      attributes: ['id', 'name']
+    },
+    {
+      model: User,
+      as: 'user',
+      attributes: ['id', 'username', 'avatar']
+    }
+  ],
+  order: [['id', 'DESC']],
+  limit: pageSize,
+  offset: offset
+};
+//先是通过exclude，来排除掉所有的大写的CategoryId和UserId，这样查出来的数据，就没这两个东西了。
+//接着在include里也写了as，这样查出来的对应关联数据，就是小写的了。
+//然后通过attributes，确定查出来的关键数据，只有部分限定的字段，而不是所有字段。
+
+```
+
+**此时课程对分类和用户有关联了，但是分类和用户没有对课程有关联，所以需要去他们的model里面加入hasMany进行对应**
+
+## 解决孤儿问题
+
+很明显，方案三最符合我们现在的需求。我们回到分类的路由代码里，增加点判断，找到删除分类这里，先做用`count`做一个查询，统计一下有没有对应的课程。只要 count > 0 ，也就是至少有一个对应的课程，那就不能让用户删掉当前分类。
+
+```js
+const { Category, Course } = require('../../models');
+
+// ...
+
+router.delete('/:id', async function (req, res) {
+  try {
+    const category = await getCategory(req);
+
+    const count = await Course.count({ where: { categoryId: req.params.id } });
+    if (count > 0) {
+      throw new Error('当前分类有课程，无法删除。');
+    }
+
+    await category.destroy();
+    success(res, '删除分类成功。');
+  } catch (error) {
+    failure(res, error);
+  }
+});
+
+```
+
+# Echarts数据统计接口
+
+## 先count统计=>后进行数据格式构造
+
+**观察echars需要的数据**
+
+```js
+data: [
+  { value: 1048, name: 'Search Engine' },
+  { value: 735, name: 'Direct' },
+  { value: 580, name: 'Email' },
+  { value: 484, name: 'Union Ads' },
+  { value: 300, name: 'Video Ads' }
+],
+```
+
+**对应着数据构造data表**
+
+```js
+   const data=[
+      {value:male,name:'男性'},
+      {value:female,name:'女性'},
+      {value:unknown,name:'未知'}
+    ]
+```
+
+**统计数据用count**
+
+```js
+  const male=await User.count({where:{sex:0}})
+    const female=await User.count({where:{sex:1}})
+    const unknown=await User.count({where:{sex:2}})
+```
+
+## 统计每月注册，直接执行sql语句
+
+
+
+```js
+//基础sql语句
+SELECT DATE_FORMAT(`createdAt`, '%Y-%m') AS `month`, 
+COUNT(*) AS `value` 
+FROM `Users` 
+GROUP BY `month` 
+ORDER BY `month` ASC;
+
+```
+
+```js
+//完整代码
+const [results] = await sequelize.query("SELECT DATE_FORMAT(`createdAt`, '%Y-%m') AS `month`, COUNT(*) AS `value` FROM `Users` GROUP BY `month` ORDER BY `month` ASC");
+
+const data = {
+  months: [],
+  values: [],
+};
+
+results.forEach(item => {
+  data.months.push(item.month);
+  data.values.push(item.value);
+});
+
+success(res, '查询每月用户数量成功。', { data });
+
+//新的方法，通过forEach访问数组，然后push进数组
+
+```
+
+
+
+# 将response和error分开
+
+**error**
+
+主要是通过继承error然后进行自定义错误信息
+
+```js
+// ***
+// 400 错误
+// ***
+class BadRequestError extends Error{
+  constructor(message){
+    super(message)
+    this.name='BadRequestError'
+  }
+}
+// ***
+// 401 错误
+// ***
+class UnauthorizedError extends Error{
+  constructor(message){
+    super(message)
+    this.name='UnauthorizedError'
+  }
+}
+
+// ***
+// 404 错误
+// ***
+class NotFoundError extends Error{
+  constructor(message){
+    super(message)
+    this.name='NotFoundError'
+  }
+}
+module.exports={
+  BadRequestError,
+  UnauthorizedError,
+  NotFoundError
+}
+
+```
+
+
+
+response
+
+响应给前端的
+
+```js
+
+/**
+ * 请求成功
+ * @param res
+ * @param message
+ * @param data
+ * @param code
+ */
+
+function success(res,message,data,code=200){
+  res.status(code).json({
+    status:true,
+    message,
+    data,
+  })
+}
+/**
+ * 请求失败
+ * @param res
+ * @param error
+ */
+function failure(res, error) {
+  if (error.name === 'SequelizeValidationError') {
+    const errors = error.errors.map(e => e.message);
+    return res.status(400).json({
+      status: false,
+      message: '请求参数错误',
+      errors
+    });
+  }
+  if(error.name='BadRequestError'){
+    return res.status(400).json({
+      status: false,
+      message: '请求参数错误',
+      errors: [error.message]
+    })
+  }
+  if(error.name='UnauthorizedError'){
+    return res.status(401).json({
+      status: false,
+      message: '未授权',
+      errors: [error.message]
+    })
+  }  if (error.name === 'NotFoundError') {
+    return res.status(404).json({
+      status: false,
+      message: '资源不存在',
+      errors: [error.message]
+    });
+  }
+
+  res.status(500).json({
+    status: false,
+    message: '服务器错误',
+    errors: [error.message]
+  });
+}
+
+module.exports={
+  success,
+  failure
+}
+```
+
+
+
+# jwt实现管理员登陆
+
+1.登录接口开发的流程
+
+2.验证密码的正确方式
+
+3.使用jwt生成token
+
+4.环境变量的使用
+
+5.生成随机密钥
+
+```
+包需求：jwt,bcrypts,dotenv
+```
+
+**1.创建基础框架** 
+
+**将2.email等登录条件全部放到=>login进行接收**
+
+```js
+    const {login,password}= req.body
+
+    if(!login){
+      throw new BadRequestError('邮箱/用户名必须填写')
+    }
+    if(!password){
+      throw new BadRequestError('密码必须填写')
+    }
+```
+
+**3.更改查询条件，email或者username满足其一即可**
+
+```js
+ const condition={
+      where:{
+      [Op.or]:[
+        {email:login},
+        {username:login}
+      ]
+      }
+    }
+```
+
+**4.user表中查询**
+
+```js
+ const user=await User.findOne(condition)
+    if(!user){
+      throw new NotFoundError('用户不存在，无法登录')
+    }
+    //验证密码 
+//此处是bcrypt加密验证过程
+    const isPasswordValid=bcrypt.compareSync(password,user.password)
+    if(!isPasswordValid){
+      throw new BadRequestError('密码错误')
+    }
+    //验证是否是管理员
+    if(user.role!==100){
+      throw new BadRequestError('非管理员用户，无法登录')
+    }
+```
+
+**5.生成token**
+
+```js
+  //生成token
+    const token=jwt.sign({
+      userId:user.id
+    },process.env.SECRET
+     //上方是密钥存储位置
+                         ,{
+      expiresIn:'2h'
+    })
+```
+
+**jwt需要到注册，entv变量需要到app.js注册**
+
+```js
+const jwt = require('jsonwebtoken');
+```
+
+# 通过中间件验证token
+
+**中间件文件名:middlewares**
+
+前端传递token一般放 **请求头中headers**
+
+```js
+const jwt = require('jsonwebtoken');
+const { User } = require('../models');
+const { UnauthorizedError } = require('../utils/errors');
+const { success, failure } = require('../utils/responses');
+
+module.exports = async (req, res, next) => {
+  try {
+    // ...
+  } catch (error) {
+    failure(res, error);
+  }
+};
+```
+
+## 验证token
+
+```js
+//官方文档
+var decoded = jwt.verify(token, 'shhhhh');
+console.log(decoded.foo) // bar
+//第一行是用来验证token是否正确的，后面的第二个参数，是当时用来生成token的秘钥。
+//第二行，则是可以将当时生成token的数据解析数据出来。
+```
+
+```js
+const jwt = require('jsonwebtoken');
+const { User } = require('../models');
+const { UnauthorizedError } = require('../utils/errors');
+const { success, failure } = require('../utils/responses');
+
+module.exports = async (req, res, next) => {
+  try {
+    const {token}=req.headers
+    if(!token){
+      throw new UnauthorizedError('当前接口需要认证才能访问')
+    }
+    //验证token
+    const decoded=jwt.verify(token,process.env.SECRET)
+    const {userId}=decoded
+    // 查询一下，当前用户
+       const user = await User.findByPk(userId);
+      if (!user) {
+       throw new UnauthorizedError('用户不存在。')
+        }
+
+       // 验证当前用户是否是管理员
+       if (user.role !== 100) {
+         throw new UnauthorizedError('您没有权限使用当前接口。')
+       }
+    // 如果通过验证，将 user 对象挂载到 req 上，方便后续中间件或路由使用
+        req.user = user;
+        // 一定要加 next()，才能继续进入到后续中间件或路由
+          next()
+    } catch (error) {
+      failure(res, error);
+    }
+};
+
+```
+
+## 新增的token报错response
+
+```js
+function failure(res, error) {
+  // ...
+
+  if (error.name === 'JsonWebTokenError') {
+    return res.status(401).json({
+      status: false,
+      message: '认证失败',
+      errors: ['您提交的 token 错误。']
+    });
+  }
+
+  if (error.name === 'TokenExpiredError') {
+    return res.status(401).json({
+      status: false,
+      message: '认证失败',
+      errors: ['您的 token 已过期。']
+    });
+  }
+
+  // ...
+}
+```
+
+## 中间件挂载
+
+```js
+const adminAuth = require('./middlewares/admin-auth');
+```
+
+```js
+//添加到路由中间即可 
+app.use('/admin/articles', adminAuth, adminArticlesRouter);
 ```
 
